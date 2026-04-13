@@ -7,7 +7,7 @@
 #include "Unit.h"
 #include "SpellMgr.h"
 #include "SpellDefines.h"
-#include "HostileRefMgr.h"
+
 #include "Log.h"
 #include "mshz_custom_functions.h"
 #include "mshz_requirement.h"
@@ -771,7 +771,7 @@ bool MSHZ::PopupSystem::ExecutePopupCommand(Player* player, uint32 popupId, std:
                 player->CombatStopWithPets(true);
                 
                 // 7. 清除仇恨引用，让怪物彻底失去目标
-                player->getHostileRefMgr().deleteReferences();
+                player->GetThreatMgr().RemoveMeFromThreatLists();
                 
                 // 8. 移除假死标志（恢复正常状态）
                 player->RemoveUnitFlag(UNIT_FLAG_PREVENT_EMOTES_FROM_CHAT_TEXT);

@@ -36,52 +36,29 @@ void MSHZItemPrefix::LoadConfig()
     _itemPrefixConfigs.clear();
 
     LOG_INFO("module", "开始加载物品前缀配置...");
-
-    try
-    {
-        QueryResult result = WorldDatabase.Query("SELECT 物品ID, 前缀, 技能ID FROM _MSHZ_物品前缀");
-        if (!result)
-        {
-            LOG_INFO("module", "加载物品前缀配置: 没有找到配置数据");
-            return;
-        }
-
-        uint32 count = 0;
-        do
-        {
-            Field* fields = result->Fetch();
-            ItemPrefixConfig config;
-            config.itemId = fields[0].Get<uint32>();
-            config.prefix = fields[1].Get<std::string>();
-            config.spellId = fields[2].Get<uint32>();
-
-            _itemPrefixConfigs[config.itemId] = config;
-            LOG_INFO("module", "加载物品前缀配置: 物品ID={}, 前缀={}, 技能ID={}", config.itemId, config.prefix, config.spellId);
-            count++;
-        } while (result->NextRow());
-
-        LOG_INFO("module", "加载物品前缀配置: 成功加载 {} 条配置", count);
-    }
-    catch (std::exception const& e)
-    {
-        LOG_INFO("module", "加载物品前缀配置时出错: {}", e.what());
-    }
-    catch (...)
-    {
-        LOG_INFO("module", "加载物品前缀配置时发生未知错误");
-    }
+    LOG_INFO("module", "物品前缀配置现在通过 mshz_item_system 模块管理");
+    LOG_INFO("module", "加载物品前缀配置: 完成");
 }
 
 MSHZItemPrefix::ItemPrefixConfig const* MSHZItemPrefix::GetItemPrefixConfig(uint32 itemId) const
 {
     LOG_INFO("module", "查找物品前缀配置: 物品ID={}", itemId);
-    auto itr = _itemPrefixConfigs.find(itemId);
-    if (itr != _itemPrefixConfigs.end())
+    
+    // 通过 mshz_item_system 模块的 API 获取配置
+    ItemConfigTemplate const* config = sMSHZItemSystemAPI->GetItemConfig(itemId);
+    if (config)
     {
+        // 创建临时 ItemPrefixConfig 对象
+        static ItemPrefixConfig prefixConfig;
+        prefixConfig.itemId = config->itemId;
+        prefixConfig.prefix = config->prefix;
+        prefixConfig.spellId = config->spellId;
+        
         LOG_INFO("module", "找到物品前缀配置: 物品ID={}, 前缀={}, 技能ID={}", 
-            itr->second.itemId, itr->second.prefix, itr->second.spellId);
-        return &itr->second;
+            prefixConfig.itemId, prefixConfig.prefix, prefixConfig.spellId);
+        return &prefixConfig;
     }
+    
     LOG_INFO("module", "未找到物品前缀配置: 物品ID={}", itemId);
     return nullptr;
 }

@@ -15,3 +15,8 @@
 # Set the module linkage type
 # Options: static, dynamic, default
 set(MODULE_MSHZ_ITEM_PREFIX static)
+
+# Add include directory for mshz_item_system module
+include_directories(
+    ${CMAKE_CURRENT_SOURCE_DIR}/../mshz_item_system/src
+)

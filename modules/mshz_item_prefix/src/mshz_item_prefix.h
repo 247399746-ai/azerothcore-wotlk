@@ -25,6 +25,7 @@
 #include "WorldPacket.h"
 #include "Opcodes.h"
 #include "ItemTemplate.h"
+#include "mshz_item_system_api.h"
 
 class MSHZItemPrefix
 {

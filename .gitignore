@@ -107,3 +107,6 @@ local.properties
 #  !modules/yourmodule
 #
 # ==================
+
+# 允许mshz_item_prefix模块被包含在Git中
+!modules/mshz_item_prefix
