@@ -34,7 +34,6 @@ public:
     {
         uint32 itemId;
         std::string prefix;
-        uint32 spellId;
     };
 
     static MSHZItemPrefix* instance();
@@ -47,9 +46,23 @@ public:
 
     // 处理物品获得时的逻辑
     void OnItemAdd(Player* player, Item* item);
+    
+    // 处理物品删除时的逻辑
+    void OnItemRemove(Player* player, Item* item);
+
+    // 处理物品装备时的逻辑
+    void OnItemEquip(Player* player, Item* item);
+    
+    // 处理物品卸下时的逻辑
+    void OnItemUnequip(Player* player, Item* item);
 
     // 获取物品的前缀配置
     ItemPrefixConfig const* GetItemPrefixConfig(uint32 itemId) const;
+    
+    // 获取所有物品前缀配置
+    std::vector<ItemPrefixConfig> GetAllItemPrefixConfigs() const;
+
+
 
 private:
     MSHZItemPrefix();

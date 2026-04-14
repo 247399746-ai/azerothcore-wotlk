@@ -20,6 +20,9 @@
 #include "Item.h"
 #include "Bag.h"
 #include "World.h"
+#include "Chat.h"
+#include "AllItemScript.h"
+#include "SpellMgr.h"
 #include "mshz_item_prefix.h"
 
 // 事件钩子处理
@@ -29,65 +32,101 @@ public:
     MSHZItemPrefixScript() : PlayerScript("MSHZItemPrefixScript") {}
 
     // 玩家获得物品时触发
-    void OnPlayerStoreNewItem(Player* player, Item* item, uint32 /*count*/)
+    void OnPlayerStoreNewItem(Player* player, Item* item, uint32 /*count*/) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnPlayerStoreNewItem 事件触发");
+        // 处理物品添加
         sMSHZItemPrefix->OnItemAdd(player, item);
     }
+    
+
 
     // 玩家创建物品时触发
-    void OnPlayerCreateItem(Player* player, Item* item, uint32 /*count*/)
+    void OnPlayerCreateItem(Player* player, Item* item, uint32 /*count*/) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnPlayerCreateItem 事件触发");
         sMSHZItemPrefix->OnItemAdd(player, item);
     }
 
     // 玩家获得任务奖励物品时触发
-    void OnPlayerQuestRewardItem(Player* player, Item* item, uint32 /*count*/)
+    void OnPlayerQuestRewardItem(Player* player, Item* item, uint32 /*count*/) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnPlayerQuestRewardItem 事件触发");
         sMSHZItemPrefix->OnItemAdd(player, item);
     }
 
     // 玩家获得团队roll奖励物品时触发
-    void OnPlayerGroupRollRewardItem(Player* player, Item* item, uint32 /*count*/, RollVote /*voteType*/, Roll* /*roll*/)
+    void OnPlayerGroupRollRewardItem(Player* player, Item* item, uint32 /*count*/, RollVote /*voteType*/, Roll* /*roll*/) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnPlayerGroupRollRewardItem 事件触发");
         sMSHZItemPrefix->OnItemAdd(player, item);
     }
 
     // 玩家拾取物品时触发
-    void OnPlayerLootItem(Player* player, Item* item, uint32 /*count*/, ObjectGuid /*lootguid*/)
+    void OnPlayerLootItem(Player* player, Item* item, uint32 /*count*/, ObjectGuid /*lootguid*/) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnPlayerLootItem 事件触发");
         sMSHZItemPrefix->OnItemAdd(player, item);
+    }
+
+    // 玩家存储或装备新物品前触发
+    void OnPlayerBeforeStoreOrEquipNewItem(Player* player, uint32 /*vendorslot*/, uint32& /*item*/, uint8 /*count*/, uint8 /*bag*/, uint8 slot, ItemTemplate const* /*pProto*/, Creature* /*pVendor*/, VendorItem const* /*crItem*/, bool bStore) override
+    {
+        // 检查是否是装备物品
+        if (!bStore && slot < EQUIPMENT_SLOT_END)
+        {
+            // 检查装备槽位中是否有旧物品
+            Item* oldItem = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+            if (oldItem)
+            {
+                sMSHZItemPrefix->OnItemUnequip(player, oldItem);
+            }
+        }
     }
 
     // 玩家存储或装备新物品后触发
-    void OnPlayerAfterStoreOrEquipNewItem(Player* player, uint32 /*vendorslot*/, Item* item, uint8 /*count*/, uint8 /*bag*/, uint8 /*slot*/, ItemTemplate const* /*pProto*/, Creature* /*pVendor*/, VendorItem const* /*crItem*/, bool /*bStore*/)
+    void OnPlayerAfterStoreOrEquipNewItem(Player* player, uint32 /*vendorslot*/, Item* item, uint8 /*count*/, uint8 /*bag*/, uint8 /*slot*/, ItemTemplate const* /*pProto*/, Creature* /*pVendor*/, VendorItem const* /*crItem*/, bool /*bStore*/) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnPlayerAfterStoreOrEquipNewItem 事件触发");
         sMSHZItemPrefix->OnItemAdd(player, item);
+    }
+
+    // 玩家装备物品前触发，用于检查是否可以装备物品
+    bool OnPlayerCanEquipItem(Player* player, uint8 /*slot*/, uint16& dest, Item* /*pItem*/, bool /*swap*/, bool /*not_loading*/) override
+    {
+        // 检查是否是装备槽位
+        uint8 equipSlot = dest & 0xFF;
+        if (equipSlot < EQUIPMENT_SLOT_END)
+        {
+            // 检查装备槽位中是否有旧物品
+            Item* oldItem = player->GetItemByPos(INVENTORY_SLOT_BAG_0, equipSlot);
+            if (oldItem)
+            {
+                sMSHZItemPrefix->OnItemUnequip(player, oldItem);
+            }
+        }
+        return true;
     }
 
     // 玩家装备物品时触发
-    void OnPlayerEquip(Player* player, Item* item, uint8 /*bag*/, uint8 /*slot*/, bool /*update*/)
+    void OnPlayerEquip(Player* player, Item* item, uint8 /*bag*/, uint8 /*slot*/, bool /*update*/) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnPlayerEquip 事件触发");
-        sMSHZItemPrefix->OnItemAdd(player, item);
+        sMSHZItemPrefix->OnItemEquip(player, item);
     }
+
+    // 玩家卸下物品时触发
+    void OnPlayerUnequip(Player* player, Item* item) override
+    {
+        sMSHZItemPrefix->OnItemUnequip(player, item);
+    }
+
+
 
     // 玩家设置可见物品槽位时触发
-    void OnPlayerAfterSetVisibleItemSlot(Player* player, uint8 /*slot*/, Item* item)
+    void OnPlayerAfterSetVisibleItemSlot(Player* player, uint8 /*slot*/, Item* item) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnPlayerAfterSetVisibleItemSlot 事件触发");
-        sMSHZItemPrefix->OnItemAdd(player, item);
-    }
-
-    // 玩家登录时处理已有的物品
-    void OnLogin(Player* player)
+        // 处理物品添加
+        if (item)
+        {
+            sMSHZItemPrefix->OnItemAdd(player, item);
+        }
+    }// 玩家登录时处理已有的物品
+    void OnPlayerLogin(Player* player) override
     {
-        LOG_INFO("module", "MSHZItemPrefixScript: OnLogin 事件触发");
         // 处理玩家背包中的物品
         for (uint8 bagSlot = INVENTORY_SLOT_BAG_0; bagSlot < INVENTORY_SLOT_BAG_END; ++bagSlot)
         {
@@ -97,7 +136,6 @@ public:
                 {
                     if (Item* item = bag->GetItemByPos(slot))
                     {
-                        LOG_INFO("module", "MSHZItemPrefixScript: 处理背包物品: 物品ID={}", item->GetEntry());
                         sMSHZItemPrefix->ApplyPrefix(item);
                     }
                 }
@@ -109,10 +147,28 @@ public:
         {
             if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, i))
             {
-                LOG_INFO("module", "MSHZItemPrefixScript: 处理装备物品: 物品ID={}", item->GetEntry());
                 sMSHZItemPrefix->ApplyPrefix(item);
+                // 处理装备生效方式的物品
+                sMSHZItemPrefix->OnItemEquip(player, item);
             }
         }
+    }
+};
+
+// 全物品脚本，处理所有物品删除时的逻辑
+class MSHZItemPrefixAllItemScript : public AllItemScript
+{
+public:
+    MSHZItemPrefixAllItemScript() : AllItemScript("MSHZItemPrefixAllItemScript") {}
+
+    // 物品被删除时触发
+    bool CanItemRemove(Player* player, Item* item) override
+    {
+        if (player && item)
+        {
+            sMSHZItemPrefix->OnItemRemove(player, item);
+        }
+        return true; // 允许删除物品
     }
 };
 
@@ -126,7 +182,6 @@ public:
     {
         // 服务器启动后加载配置
         sMSHZItemPrefix->LoadConfig();
-        LOG_INFO("module", "物品前缀模块加载完成");
     }
 };
 
@@ -138,10 +193,11 @@ void Addmshz_item_prefixScripts()
         // 注册玩家脚本
         new MSHZItemPrefixScript();
         
+        // 注册全物品脚本
+        new MSHZItemPrefixAllItemScript();
+        
         // 注册世界脚本
         new MSHZItemPrefixWorldScript();
-        
-        LOG_INFO("module", "物品前缀模块脚本注册成功");
     }
     catch (std::exception const& e)
     {

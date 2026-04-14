@@ -39,9 +39,6 @@ bool MSHZGCAddon::OnRecv(Player* player, std::string msg)
     // 移除不可见字符
     stripLineInvisibleChars(msg);
     
-    // 发送到游戏客户端
-    ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: 收到消息: {}", msg.c_str());
-    
     // 处理弹窗确认消息
     if (msg.find("MSHZ_POPUP_CONFIRM") == 0)
     {
@@ -50,14 +47,12 @@ bool MSHZGCAddon::OnRecv(Player* player, std::string msg)
         size_t pos1 = msg.find('|', 17); // 17是"MSHZ_POPUP_CONFIRM"的长度
         if (pos1 == std::string::npos) 
         {
-            ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: 无法找到第一个 |");
             return false;
         }
         
         size_t pos2 = msg.find('|', pos1 + 1);
         if (pos2 == std::string::npos) 
         {
-            ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: 无法找到第二个 |");
             return false;
         }
         
@@ -71,43 +66,33 @@ bool MSHZGCAddon::OnRecv(Player* player, std::string msg)
             // 消息格式: MSHZ_POPUP_CONFIRM|popupId|gmCommands
             gmCommands = msg.substr(pos1 + 1);
             requirementIdStr = "0";
-            ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: 使用没有requirementId的格式");
         }
         else
         {
             // 消息格式: MSHZ_POPUP_CONFIRM|popupId|gmCommands|requirementId
             gmCommands = msg.substr(pos1 + 1, pos3 - pos1 - 1);
             requirementIdStr = msg.substr(pos3 + 1);
-            ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: 使用有requirementId的格式");
         }
         
         uint32 popupId = atoi(popupIdStr.c_str());
         uint32 requirementId = atoi(requirementIdStr.c_str());
         
-        // 发送到游戏客户端
-        ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: popupId: {}, gmCommands: {}, requirementId: {}", popupId, gmCommands.c_str(), requirementId);
-        
         // 检查需求
         if (requirementId > 0)
         {
-            ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: 检查需求 {}", requirementId);
             if (!sMSHZRequirement->Check(player, requirementId))
             {
-                ChatHandler(player->GetSession()).PSendSysMessage("需求不足，无法执行功能");
                 return true;
             }
             
             // 扣除需求
             sMSHZRequirement->Des(player, requirementId);
-            ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: 需求已扣除");
         }
         
         // 执行GM命令
         if (!gmCommands.empty())
         {
-            ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: 执行GM命令: {}", gmCommands.c_str());
             ChatHandler(player->GetSession()).ParseCommands(gmCommands.c_str());
-            ChatHandler(player->GetSession()).PSendSysMessage("MSHZ GC Addon: GM命令执行完成");
         }
         
         return true;

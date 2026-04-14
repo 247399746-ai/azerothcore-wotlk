@@ -20,6 +20,7 @@
 #include "Log.h"
 #include "Chat.h"
 #include "SpellMgr.h"
+#include "Player.h"
 
 MSHZItemPrefix* MSHZItemPrefix::instance()
 {
@@ -42,8 +43,6 @@ void MSHZItemPrefix::LoadConfig()
 
 MSHZItemPrefix::ItemPrefixConfig const* MSHZItemPrefix::GetItemPrefixConfig(uint32 itemId) const
 {
-    LOG_INFO("module", "查找物品前缀配置: 物品ID={}", itemId);
-    
     // 通过 mshz_item_system 模块的 API 获取配置
     ItemConfigTemplate const* config = sMSHZItemSystemAPI->GetItemConfig(itemId);
     if (config)
@@ -52,14 +51,10 @@ MSHZItemPrefix::ItemPrefixConfig const* MSHZItemPrefix::GetItemPrefixConfig(uint
         static ItemPrefixConfig prefixConfig;
         prefixConfig.itemId = config->itemId;
         prefixConfig.prefix = config->prefix;
-        prefixConfig.spellId = config->spellId;
         
-        LOG_INFO("module", "找到物品前缀配置: 物品ID={}, 前缀={}, 技能ID={}", 
-            prefixConfig.itemId, prefixConfig.prefix, prefixConfig.spellId);
         return &prefixConfig;
     }
     
-    LOG_INFO("module", "未找到物品前缀配置: 物品ID={}", itemId);
     return nullptr;
 }
 
@@ -67,59 +62,33 @@ void MSHZItemPrefix::ApplyPrefix(Item* item)
 {
     if (!item)
     {
-        LOG_INFO("module", "ApplyPrefix: 物品指针为空");
         return;
     }
 
     uint32 itemId = item->GetEntry();
-    LOG_INFO("module", "ApplyPrefix: 处理物品ID={}", itemId);
 
     ItemPrefixConfig const* config = GetItemPrefixConfig(itemId);
     if (!config)
     {
-        LOG_INFO("module", "ApplyPrefix: 未找到物品配置");
         return;
     }
 
     const ItemTemplate* proto = item->GetTemplate();
     if (!proto)
     {
-        LOG_INFO("module", "ApplyPrefix: 物品模板为空");
         return;
     }
 
     std::string baseName = proto->Name1;
     std::string newName = config->prefix + baseName;
-    std::string oldName = baseName;
-
-    LOG_INFO("module", "ApplyPrefix: 物品原始名称='{}', 基础名称='{}', 前缀='{}', 新名称='{}", 
-        oldName, baseName, config->prefix, newName);
-
-    // 物品名称修改逻辑
-    LOG_INFO("module", "ApplyPrefix: 准备应用新名称='{}", newName);
     
     Player* owner = item->GetOwner();
     if (owner)
     {
-        LOG_INFO("module", "ApplyPrefix: 找到物品所有者，开始处理");
-        
-        // 发送详细调试信息到聊天框
-        LOG_INFO("module", "ApplyPrefix: 准备发送调试信息");
-        ChatHandler(owner->GetSession()).PSendSysMessage("[物品前缀] 测试消息: 调试信息开始");
-        ChatHandler(owner->GetSession()).PSendSysMessage("[物品前缀] 物品ID: {}", itemId);
-        ChatHandler(owner->GetSession()).PSendSysMessage("[物品前缀] 原始名称: {}", oldName);
-        ChatHandler(owner->GetSession()).PSendSysMessage("[物品前缀] 基础名称: {}", baseName);
-        ChatHandler(owner->GetSession()).PSendSysMessage("[物品前缀] 应用前缀: {}", config->prefix);
-        ChatHandler(owner->GetSession()).PSendSysMessage("[物品前缀] 新名称: {}", newName);
-        ChatHandler(owner->GetSession()).PSendSysMessage("[物品前缀] 物品名称已更新，请重新打开背包查看");
-        LOG_INFO("module", "ApplyPrefix: 调试信息发送完成");
-        
         // 设置物品文本，用于存储修改后的名称
         item->SetText(newName);
-        LOG_INFO("module", "ApplyPrefix: 已设置物品文本为新名称");
         
         item->SetState(ITEM_CHANGED, owner);
-        LOG_INFO("module", "ApplyPrefix: 已设置物品状态为ITEM_CHANGED");
         
         // 向客户端发送物品查询响应，强制更新物品信息
         ItemTemplate const* pProto = item->GetTemplate();
@@ -263,66 +232,48 @@ void MSHZItemPrefix::ApplyPrefix(Item* item)
             queryData << pProto->HolidayId; // Holiday.dbc?
             
             owner->GetSession()->SendPacket(&queryData);
-            LOG_INFO("module", "ApplyPrefix: 已向客户端发送物品查询响应，物品ID: {}, 新名称: {}", pProto->ItemId, Name);
             
             // 将物品添加到对象更新列表，确保客户端收到更新
             item->AddToObjectUpdate();
-            LOG_INFO("module", "ApplyPrefix: 已将物品添加到对象更新列表");
         }
     }
     else
     {
-        LOG_INFO("module", "ApplyPrefix: 物品无所有者，无法设置状态");
+        // 物品无所有者，无法设置状态
     }
 }
+
+
 
 void MSHZItemPrefix::OnItemAdd(Player* player, Item* item)
 {
     if (!player || !item)
         return;
 
-    // 发送调试信息到聊天框
-    const ItemTemplate* proto = item->GetTemplate();
-    if (proto)
-    {
-        ChatHandler(player->GetSession()).SendNotification("[物品前缀] 检测到物品获得: {}", proto->Name1);
-    }
-
     // 应用前缀
     ApplyPrefix(item);
+}
 
-    // 自动学习技能
-    uint32 itemId = item->GetEntry();
-    ItemPrefixConfig const* config = GetItemPrefixConfig(itemId);
-    if (config)
-    {
-        if (config->spellId > 0)
-        {
-            if (!player->HasSpell(config->spellId))
-            {
-                player->learnSpell(config->spellId);
-                SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(config->spellId);
-                if (spellInfo)
-                {
-                    ChatHandler(player->GetSession()).SendNotification("[物品前缀] 自动学习技能: {}", spellInfo->SpellName[player->GetSession()->GetSessionDbcLocale()]);
-                }
-                else
-                {
-                    ChatHandler(player->GetSession()).SendNotification("[物品前缀] 尝试学习技能 ID: {}，但技能不存在", config->spellId);
-                }
-            }
-            else
-            {
-                ChatHandler(player->GetSession()).SendNotification("[物品前缀] 技能已学习，跳过学习");
-            }
-        }
-        else
-        {
-            ChatHandler(player->GetSession()).SendNotification("[物品前缀] 该物品未配置技能");
-        }
-    }
-    else
-    {
-        ChatHandler(player->GetSession()).SendNotification("[物品前缀] 该物品未配置前缀");
-    }
+void MSHZItemPrefix::OnItemEquip(Player* player, Item* item)
+{
+    if (!player || !item)
+        return;
+
+    // 装备物品时的处理
+}
+
+void MSHZItemPrefix::OnItemUnequip(Player* player, Item* item)
+{
+    if (!player || !item)
+        return;
+
+    // 卸下物品时的处理
+}
+
+void MSHZItemPrefix::OnItemRemove(Player* player, Item* item)
+{
+    if (!player || !item)
+        return;
+
+    // 删除物品时的处理
 }

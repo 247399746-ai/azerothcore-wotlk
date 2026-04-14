@@ -534,6 +534,8 @@ enum CharacterDatabaseStatements : uint32
     CHAR_SEL_WORLD_STATE,
     CHAR_REP_WORLD_STATE,
 
+
+
     MAX_CHARACTERDATABASE_STATEMENTS
 };
 
