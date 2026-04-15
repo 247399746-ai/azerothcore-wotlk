@@ -102,3 +102,6 @@ local.properties
 #  !modules/yourmodule
 #
 # ==================
+
+# MSHZ modules
+!modules/mshz_*

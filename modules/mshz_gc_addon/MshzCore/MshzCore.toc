@@ -1,0 +1,8 @@
+## Interface: 30300
+## Title: 满山猴子核心插件（请勿禁用）
+## Notes: MSHZ Core Addon for AzerothCore
+## Author: AzerothCore Team
+## Version: 1.0.0
+
+MshzTest.lua
+MshzPopup.lua
