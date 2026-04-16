@@ -4,5 +4,6 @@
 ## Author: AzerothCore Team
 ## Version: 1.0.0
 
-MshzTest.lua
+MshzCore.lua
 MshzPopup.lua
+mshz_item_enchant.lua

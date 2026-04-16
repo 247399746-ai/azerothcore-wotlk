@@ -387,32 +387,32 @@ void MSHZRandomEnchant::GenerateRandomEnchants(Item* item, Player* player) // �
     LOG_INFO("module", "[MSHZ] GenerateRandomEnchants: item ID={}", item->GetEntry());
     
     // 显示当前附魔状态
-    if (player)
-    {
-        player->Say("[MSHZ] 当前附魔状态:", LANG_UNIVERSAL);
-        bool hasEnchants = false;
+        if (player)
+        {
+            player->Say("[MSHZ] 当前附魔状态:", LANG_UNIVERSAL);
+            bool hasEnchants = false;
+            for (uint8 i = 0; i < 5; ++i)
+            {
+                uint32 enchantId = item->GetEnchantmentId(EnchantmentSlot(PERM_ENCHANTMENT_SLOT + i));
+                if (enchantId)
+                {
+                    player->Say(Acore::StringFormat("[MSHZ] - 槽位 {}: 法术ID={}", i + 1, enchantId).c_str(), LANG_UNIVERSAL);
+                    hasEnchants = true;
+                }
+            }
+            if (!hasEnchants)
+                player->Say("[MSHZ] - 无附魔", LANG_UNIVERSAL);
+        }
+        LOG_INFO("module", "[MSHZ] GenerateRandomEnchants: clearing existing enchants");
+        
+        // 清空现有的附魔
+        if (player)
+            player->Say("[MSHZ] 清空现有附魔...", LANG_UNIVERSAL);
+        
         for (uint8 i = 0; i < 5; ++i)
         {
-            uint32 enchantId = item->GetEnchantmentId(EnchantmentSlot(PROP_ENCHANTMENT_SLOT_0 + i));
-            if (enchantId)
-            {
-                player->Say(Acore::StringFormat("[MSHZ] - 槽位 {}: 法术ID={}", i + 1, enchantId).c_str(), LANG_UNIVERSAL);
-                hasEnchants = true;
-            }
+            item->ClearEnchantment(EnchantmentSlot(PERM_ENCHANTMENT_SLOT + i));
         }
-        if (!hasEnchants)
-            player->Say("[MSHZ] - 无附魔", LANG_UNIVERSAL);
-    }
-    LOG_INFO("module", "[MSHZ] GenerateRandomEnchants: clearing existing enchants");
-    
-    // 清空现有的附魔
-    if (player)
-        player->Say("[MSHZ] 清空现有附魔...", LANG_UNIVERSAL);
-    
-    for (uint8 i = 0; i < 5; ++i)
-    {
-        item->ClearEnchantment(EnchantmentSlot(PROP_ENCHANTMENT_SLOT_0 + i));
-    }
     
     // 生成随机附魔
     for (uint32 i = 0; i < enchantCount; ++i)
@@ -539,8 +539,8 @@ void MSHZRandomEnchant::GenerateRandomEnchants(Item* item, Player* player) // �
                 player->Say(Acore::StringFormat("[MSHZ] 设置附魔到槽位 {}...", i + 1).c_str(), LANG_UNIVERSAL);
             LOG_INFO("module", "[MSHZ] GenerateRandomEnchants: setting enchant ID={} to slot {}", enchantId, i);
             
-            // 使用PROP_ENCHANTMENT_SLOT，这是游戏中用于随机属性的槽位，会显示在需要等级之下
-            EnchantmentSlot slot = EnchantmentSlot(PROP_ENCHANTMENT_SLOT_0 + i); // 7-11号槽位
+            // 使用PERM_ENCHANTMENT_SLOT，这样在拍卖行和聊天框中也能显示附魔效果
+            EnchantmentSlot slot = EnchantmentSlot(PERM_ENCHANTMENT_SLOT + i); // 0-4号槽位
             if (slot < MAX_ENCHANTMENT_SLOT)
             {
                 // 检查物品是否有所有者
@@ -605,7 +605,7 @@ void MSHZRandomEnchant::GenerateRandomEnchants(Item* item, Player* player) // �
         bool hasEnchants = false;
         for (uint8 i = 0; i < 5; ++i)
         {
-            uint32 enchantId = item->GetEnchantmentId(EnchantmentSlot(PROP_ENCHANTMENT_SLOT_0 + i)); // 检查7-11号槽位
+            uint32 enchantId = item->GetEnchantmentId(EnchantmentSlot(PERM_ENCHANTMENT_SLOT + i)); // 检查0-4号槽位
             if (enchantId)
             {
                 player->Say(Acore::StringFormat("[MSHZ] - 槽位 {}: 法术ID={}", i + 1, enchantId).c_str(), LANG_UNIVERSAL);

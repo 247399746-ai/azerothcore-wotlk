@@ -17,12 +17,15 @@ MSHZGCAddon* MSHZGCAddon::instance()
 void MSHZGCAddon::Initialize()
 {
     // 初始化模块
-    LOG_INFO("server.loading", "MSHZ GC Addon initialized");
+    LOG_INFO("server.loading", "MSHZ GC Addon initialized - 调试版本 2");
+    LOG_INFO("server.loading", "MSHZ GC Addon 编译时间: " __DATE__ " " __TIME__);
+    LOG_INFO("server.loading", "MSHZ GC Addon 测试日志输出");
 }
 
 void MSHZGCAddon::SendPacketTo(const Player* player, std::string opcode, std::string msg)
 {
     msg = opcode + "\t" + msg;
+    LOG_INFO("module", "[MSHZ] SendPacketTo: opcode={}, msg={}", opcode, msg);
     WorldPacket data(SMSG_MESSAGECHAT, 100);
     data << uint8(CHAT_MSG_WHISPER);
     data << int32(LANG_ADDON);
@@ -33,12 +36,16 @@ void MSHZGCAddon::SendPacketTo(const Player* player, std::string opcode, std::st
     data << msg;
     data << uint8(0);
     player->GetSession()->SendPacket(&data);
+    LOG_INFO("module", "[MSHZ] SendPacketTo: packet sent");
 }
 
 bool MSHZGCAddon::OnRecv(Player* player, std::string msg)
 {
     // 移除不可见字符
     stripLineInvisibleChars(msg);
+    
+    // 打印详细的调试信息
+    LOG_INFO("module", "[MSHZ] OnRecv: received msg={}", msg);
     
     // 处理弹窗确认消息
     if (msg.find("MSHZ_POPUP_CONFIRM") == 0)
@@ -102,29 +109,82 @@ bool MSHZGCAddon::OnRecv(Player* player, std::string msg)
     
     // 处理其他操作码
     std::string opcode = SplitStr(msg, 0);
+    LOG_INFO("module", "[MSHZ] OnRecv: opcode={}", opcode);
+
+    // 如果 opcode 是 "MSHZ"，则使用第二个部分作为真正的 opcode
+    if (IsOpcode(opcode, "MSHZ"))
+    {
+        opcode = SplitStr(msg, 1);
+        LOG_INFO("module", "[MSHZ] OnRecv: real opcode={}", opcode);
+    }
 
     if (IsOpcode(opcode, "GC_C_RELOAD"))
     {
+        LOG_INFO("module", "[MSHZ] OnRecv: GC_C_RELOAD");
         SendAllData(player);
         return true;
     }
     else if (IsOpcode(opcode, "GC_C_CHAR_DATA"))
     {
+        LOG_INFO("module", "[MSHZ] OnRecv: GC_C_CHAR_DATA");
         SendCharData(player);
         return true;
     }
     else if (IsOpcode(opcode, "GC_C_ITEM_DATA"))
     {
+        LOG_INFO("module", "[MSHZ] OnRecv: GC_C_ITEM_DATA");
         SendItemData(player);
         return true;
     }
     else if (IsOpcode(opcode, "GC_C_CONFIG_DATA"))
+        {
+            LOG_INFO("module", "[MSHZ] OnRecv: GC_C_CONFIG_DATA");
+            SendConfigData(player);
+            return true;
+        }
+        else if (IsOpcode(opcode, "GC_C_ITEM_ENCHANT"))
+        {
+            LOG_INFO("module", "[MSHZ] OnRecv: GC_C_ITEM_ENCHANT - 调试版本");
+            std::string itemIdStr = SplitStr(msg, 2);
+            LOG_INFO("module", "[MSHZ] OnRecv: itemIdStr={}", itemIdStr);
+            if (!itemIdStr.empty())
+            {
+                uint32 itemId = atoi(itemIdStr.c_str());
+                LOG_INFO("module", "[MSHZ] Received item enchant request for itemId={}", itemId);
+                
+                // 使用 itemId 获取物品模板
+                ItemTemplate const* itemTemplate = sObjectMgr->GetItemTemplate(itemId);
+                if (itemTemplate)
+                {
+                    LOG_INFO("module", "[MSHZ] 找到物品模板，itemId={}, randomSuffix={}", itemId, itemTemplate->RandomSuffix);
+                    std::ostringstream oss;
+                    oss << itemId << " " << itemTemplate->RandomSuffix << " 0 0 0 0 0";
+                    std::string data = oss.str();
+                    LOG_INFO("module", "[MSHZ] 发送数据={}", data);
+                    SendPacketTo(player, "GC_S_ITEM_ENCHANT", data);
+                }
+                else
+                {
+                    LOG_INFO("module", "[MSHZ] 未找到物品模板，itemId={}", itemId);
+                    std::ostringstream oss;
+                    oss << itemId << " 0 0 0 0 0 0";
+                    std::string data = oss.str();
+                    LOG_INFO("module", "[MSHZ] 发送数据={}", data);
+                    SendPacketTo(player, "GC_S_ITEM_ENCHANT", data);
+                }
+            }
+            else
+            {
+                LOG_INFO("module", "[MSHZ] OnRecv: GC_C_ITEM_ENCHANT with empty itemIdStr");
+            }
+            return true;
+        }
+    else
     {
-        SendConfigData(player);
-        return true;
+        LOG_INFO("module", "[MSHZ] OnRecv: unknown opcode={}", opcode);
     }
 
-    return false;
+        return false;
 }
 
 void MSHZGCAddon::SendAllData(Player* player)
@@ -176,6 +236,39 @@ void MSHZGCAddon::SendConfigData(Player* player)
         << "100" << " ";  // 最大物品数量
     
     SendPacketTo(player, "GC_S_CONFIG", oss.str());
+}
+
+void MSHZGCAddon::SendItemEnchantData(Player* player, uint32 itemId)
+{
+    std::ostringstream oss;
+    
+    LOG_INFO("module", "[MSHZ] SendItemEnchantData: 开始处理，itemId={}", itemId);
+    
+    // 使用 itemId 获取物品模板
+    ItemTemplate const* itemTemplate = sObjectMgr->GetItemTemplate(itemId);
+    if (itemTemplate)
+    {
+        LOG_INFO("module", "[MSHZ] 找到物品模板，itemId={}, randomSuffix={}", itemId, itemTemplate->RandomSuffix);
+        oss << itemId << " " << itemTemplate->RandomSuffix << " 0 0 0 0 0";
+    }
+    else
+    {
+        LOG_INFO("module", "[MSHZ] 未找到物品模板，itemId={}", itemId);
+        oss << itemId << " 0 0 0 0 0 0";
+    }
+    
+    std::string data = oss.str();
+    LOG_INFO("module", "[MSHZ] SendItemEnchantData: 发送数据={}", data);
+    SendPacketTo(player, "GC_S_ITEM_ENCHANT", data);
+}
+
+void MSHZGCAddon::SendItemEnchantData(Player* player, uint32 itemId, uint32 randomSuffix)
+{
+    std::ostringstream oss;
+    oss << itemId << " " << randomSuffix << " 0 0 0 0 0";
+    std::string data = oss.str();
+    LOG_INFO("module", "[MSHZ] 主动发送物品附魔数据: itemId={}, randomSuffix={}", itemId, randomSuffix);
+    SendPacketTo(player, "GC_S_ITEM_ENCHANT", data);
 }
 
 std::string MSHZGCAddon::SplitStr(std::string msg, uint32 index)

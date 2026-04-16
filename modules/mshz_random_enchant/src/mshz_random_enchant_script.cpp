@@ -124,7 +124,7 @@ public:
             bool hasEnchants = false;
             for (uint8 i = 0; i < 5; ++i)
             {
-                if (item->GetEnchantmentId(EnchantmentSlot(PROP_ENCHANTMENT_SLOT_0 + i)))
+                if (item->GetEnchantmentId(EnchantmentSlot(PERM_ENCHANTMENT_SLOT + i)))
                 {
                     hasEnchants = true;
                     break;
@@ -141,7 +141,7 @@ public:
                 bool hasNewEnchants = false;
                 for (uint8 i = 0; i < 5; ++i)
                 {
-                    if (item->GetEnchantmentId(EnchantmentSlot(PROP_ENCHANTMENT_SLOT_0 + i)))
+                    if (item->GetEnchantmentId(EnchantmentSlot(PERM_ENCHANTMENT_SLOT + i)))
                     {
                         hasNewEnchants = true;
                         break;
@@ -200,7 +200,7 @@ public:
             bool hasEnchants = false;
             for (uint8 i = 0; i < 5; ++i)
             {
-                if (item->GetEnchantmentId(EnchantmentSlot(PROP_ENCHANTMENT_SLOT_0 + i)))
+                if (item->GetEnchantmentId(EnchantmentSlot(PERM_ENCHANTMENT_SLOT + i)))
                 {
                     hasEnchants = true;
                     break;
@@ -297,7 +297,7 @@ public:
                     bool hasEnchants = false;
                     for (uint8 i = 0; i < 5; ++i)
                     {
-                        if (item->GetEnchantmentId(EnchantmentSlot(PROP_ENCHANTMENT_SLOT_0 + i)))
+                        if (item->GetEnchantmentId(EnchantmentSlot(PERM_ENCHANTMENT_SLOT + i)))
                         {
                             hasEnchants = true;
                             break;
