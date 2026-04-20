@@ -4,6 +4,7 @@
 CREATE TABLE IF NOT EXISTS `_MSHZ_配置_随机附魔` (
     `附魔组ID` INT UNSIGNED NOT NULL COMMENT '用于分组和限制',
     `附魔ID` INT UNSIGNED NOT NULL COMMENT 'Spell.dbc中的真实附魔ID',
+    `附魔名称` VARCHAR(255) NOT NULL COMMENT '附魔的名称',
     `概率` FLOAT NOT NULL DEFAULT 1.0 COMMENT '在该组内被随机选中的概率',
     `最大数量` INT UNSIGNED NOT NULL DEFAULT 5 COMMENT '该组附魔的最大数量限制',
     PRIMARY KEY (`附魔组ID`, `附魔ID`)

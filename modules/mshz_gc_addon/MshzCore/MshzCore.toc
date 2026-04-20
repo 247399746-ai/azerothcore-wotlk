@@ -6,4 +6,3 @@
 
 MshzCore.lua
 MshzPopup.lua
-mshz_item_enchant.lua

@@ -3,6 +3,7 @@
 #include "mshz_custom_functions_script.h"
 #include "mshz_requirement.h"
 #include "Chat.h"
+#include "mshz_random_enchant.h"
 
 MSHZGCAddon::MSHZGCAddon() {}
 
@@ -17,15 +18,12 @@ MSHZGCAddon* MSHZGCAddon::instance()
 void MSHZGCAddon::Initialize()
 {
     // 初始化模块
-    LOG_INFO("server.loading", "MSHZ GC Addon initialized - 调试版本 2");
-    LOG_INFO("server.loading", "MSHZ GC Addon 编译时间: " __DATE__ " " __TIME__);
-    LOG_INFO("server.loading", "MSHZ GC Addon 测试日志输出");
+    LOG_INFO("server.loading", "MSHZ GC Addon initialized");
 }
 
 void MSHZGCAddon::SendPacketTo(const Player* player, std::string opcode, std::string msg)
 {
     msg = opcode + "\t" + msg;
-    LOG_INFO("module", "[MSHZ] SendPacketTo: opcode={}, msg={}", opcode, msg);
     WorldPacket data(SMSG_MESSAGECHAT, 100);
     data << uint8(CHAT_MSG_WHISPER);
     data << int32(LANG_ADDON);
@@ -36,16 +34,12 @@ void MSHZGCAddon::SendPacketTo(const Player* player, std::string opcode, std::st
     data << msg;
     data << uint8(0);
     player->GetSession()->SendPacket(&data);
-    LOG_INFO("module", "[MSHZ] SendPacketTo: packet sent");
 }
 
 bool MSHZGCAddon::OnRecv(Player* player, std::string msg)
 {
     // 移除不可见字符
     stripLineInvisibleChars(msg);
-    
-    // 打印详细的调试信息
-    LOG_INFO("module", "[MSHZ] OnRecv: received msg={}", msg);
     
     // 处理弹窗确认消息
     if (msg.find("MSHZ_POPUP_CONFIRM") == 0)
@@ -107,84 +101,365 @@ bool MSHZGCAddon::OnRecv(Player* player, std::string msg)
         return true;
     }
     
+    // 处理GMS_LOAD_ITEMGUID消息
+    if (msg.find("GMS_LOAD_ITEMGUID") == 0)
+    {
+        // 解析消息，格式: GMS_LOAD_ITEMGUID itemGuid
+        size_t pos = msg.find(' ');
+        if (pos == std::string::npos)
+        {
+            return false;
+        }
+        
+        std::string itemGuidStr = msg.substr(pos + 1);
+        uint32 itemGuid = atoi(itemGuidStr.c_str());
+        
+        // 查找物品
+        Item* item = nullptr;
+        // 先在玩家背包中查找
+        for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+        {
+            if (Bag* pBag = player->GetBagByPos(bag))
+            {
+                for (uint8 slot = 0; slot < pBag->GetBagSize(); ++slot)
+                {
+                    if (Item* pItem = player->GetItemByPos(bag, slot))
+                    {
+                        if (pItem->GetGUID().GetCounter() == itemGuid)
+                        {
+                            item = pItem;
+                            break;
+                        }
+                    }
+                }
+                if (item)
+                    break;
+            }
+        }
+        
+        // 在装备栏中查找
+        if (!item)
+        {
+            for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+            {
+                if (Item* pItem = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                {
+                    if (pItem->GetGUID().GetCounter() == itemGuid)
+                    {
+                        item = pItem;
+                        break;
+                    }
+                }
+            }
+        }
+        
+        // 如果找到物品，发送物品的随机附魔信息
+        if (item)
+        {
+            // 获取物品的附魔信息
+            std::string enchantInfo = "";
+            // 只获取PROP_ENCHANTMENT_SLOT_0到PROP_ENCHANTMENT_SLOT_4的附魔槽，这些是随机附魔槽
+            for (uint8 i = PROP_ENCHANTMENT_SLOT_0; i <= PROP_ENCHANTMENT_SLOT_4; ++i)
+            {
+                uint32 enchantId = item->GetEnchantmentId(EnchantmentSlot(i));
+                if (enchantId > 0)
+                {
+                    // 获取附魔的名称
+                    std::string enchantName = std::to_string(enchantId);
+                    
+                    // 首先尝试从mshz_random_enchant模块中获取附魔名称
+                    for (auto& config : sMSHZRandomEnchant->_enchantConfigs)
+                    {
+                        if (config.enchantId == enchantId)
+                        {
+                            enchantName = config.enchantName;
+                            break;
+                        }
+                    }
+                    
+                    // 如果从随机附魔配置中没有找到，尝试从SpellItemEnchantmentStore中获取
+                    if (enchantName == std::to_string(enchantId))
+                    {
+                        if (SpellItemEnchantmentEntry const* enchant = sSpellItemEnchantmentStore.LookupEntry(enchantId))
+                        {
+                            // 尝试使用不同的description索引来获取附魔名称
+                            for (int i = 0; i < 16; ++i)
+                            {
+                                if (enchant->description[i])
+                                {
+                                    enchantName = enchant->description[i];
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    if (!enchantInfo.empty())
+                        enchantInfo += ";";
+                    enchantInfo += std::to_string(enchantId) + "|" + enchantName;
+                }
+            }
+            
+            // 发送物品的随机附魔信息
+            std::ostringstream oss;
+            oss << item->GetGUID().GetCounter() << "\t" << enchantInfo;
+            SendPacketTo(player, "GC_S_ITEMGUID", oss.str());
+        }
+        else
+        {
+        }
+        
+        return true;
+    }
+    
+    // 处理GMS_LOAD_ITEMSPELL消息
+    if (msg.find("GMS_LOAD_ITEMSPELL") == 0)
+    {
+        // 解析消息，格式: GMS_LOAD_ITEMSPELL itemGuid
+        size_t pos = msg.find(' ');
+        if (pos == std::string::npos)
+        {
+            return false;
+        }
+        
+        std::string itemGuidStr = msg.substr(pos + 1);
+        uint32 itemGuid = atoi(itemGuidStr.c_str());
+        
+        // 查找物品
+        Item* item = nullptr;
+        // 先在玩家背包中查找
+        for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+        {
+            if (Bag* pBag = player->GetBagByPos(bag))
+            {
+                for (uint8 slot = 0; slot < pBag->GetBagSize(); ++slot)
+                {
+                    if (Item* pItem = player->GetItemByPos(bag, slot))
+                    {
+                        if (pItem->GetGUID().GetCounter() == itemGuid)
+                        {
+                            item = pItem;
+                            break;
+                        }
+                    }
+                }
+                if (item)
+                    break;
+            }
+        }
+        
+        // 在装备栏中查找
+        if (!item)
+        {
+            for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+            {
+                if (Item* pItem = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                {
+                    if (pItem->GetGUID().GetCounter() == itemGuid)
+                    {
+                        item = pItem;
+                        break;
+                    }
+                }
+            }
+        }
+        
+        // 如果找到物品，发送物品的法术信息
+        if (item)
+        {
+            // 发送物品的法术信息
+            std::ostringstream oss;
+            oss << item->GetGUID().GetCounter() << " # ";
+            // 这里可以添加物品的法术信息
+            SendPacketTo(player, "GC_S_ITEMSPELL", oss.str());
+        }
+        
+        return true;
+    }
+    
+    // 处理GMS_LOAD_ITEM_FG_RUNES消息
+    if (msg.find("GMS_LOAD_ITEM_FG_RUNES") == 0)
+    {
+        // 解析消息，格式: GMS_LOAD_ITEM_FG_RUNES itemGuid
+        size_t pos = msg.find(' ');
+        if (pos == std::string::npos)
+        {
+            return false;
+        }
+        
+        std::string itemGuidStr = msg.substr(pos + 1);
+        uint32 itemGuid = atoi(itemGuidStr.c_str());
+        
+        // 查找物品
+        Item* item = nullptr;
+        // 先在玩家背包中查找
+        for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+        {
+            if (Bag* pBag = player->GetBagByPos(bag))
+            {
+                for (uint8 slot = 0; slot < pBag->GetBagSize(); ++slot)
+                {
+                    if (Item* pItem = player->GetItemByPos(bag, slot))
+                    {
+                        if (pItem->GetGUID().GetCounter() == itemGuid)
+                        {
+                            item = pItem;
+                            break;
+                        }
+                    }
+                }
+                if (item)
+                    break;
+            }
+        }
+        
+        // 在装备栏中查找
+        if (!item)
+        {
+            for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+            {
+                if (Item* pItem = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                {
+                    if (pItem->GetGUID().GetCounter() == itemGuid)
+                    {
+                        item = pItem;
+                        break;
+                    }
+                }
+            }
+        }
+        
+        // 如果找到物品，发送物品的符文信息
+        if (item)
+        {
+            // 发送物品的符文信息
+            std::ostringstream oss;
+            oss << item->GetGUID().GetCounter() << " # ";
+            // 这里可以添加物品的符文信息
+            SendPacketTo(player, "GC_S_ITEM_FG_RUNES", oss.str());
+        }
+        
+        return true;
+    }
+    
+    // 处理GMS_LOAD_ITEM_FG_ITEM消息
+    if (msg.find("GMS_LOAD_ITEM_FG_ITEM") == 0)
+    {
+        // 解析消息，格式: GMS_LOAD_ITEM_FG_ITEM itemEntry
+        size_t pos = msg.find(' ');
+        if (pos == std::string::npos)
+        {
+            return false;
+        }
+        
+        std::string itemEntryStr = msg.substr(pos + 1);
+        uint32 itemEntry = atoi(itemEntryStr.c_str());
+        
+        // 发送物品的符文类型信息
+        std::ostringstream oss;
+        oss << itemEntry << " # ";
+        // 这里可以添加物品的符文类型信息
+        SendPacketTo(player, "GC_S_ITEM_FG_ITEM", oss.str());
+        
+        return true;
+    }
+    
     // 处理其他操作码
     std::string opcode = SplitStr(msg, 0);
-    LOG_INFO("module", "[MSHZ] OnRecv: opcode={}", opcode);
-
-    // 如果 opcode 是 "MSHZ"，则使用第二个部分作为真正的 opcode
-    if (IsOpcode(opcode, "MSHZ"))
-    {
-        opcode = SplitStr(msg, 1);
-        LOG_INFO("module", "[MSHZ] OnRecv: real opcode={}", opcode);
-    }
 
     if (IsOpcode(opcode, "GC_C_RELOAD"))
     {
-        LOG_INFO("module", "[MSHZ] OnRecv: GC_C_RELOAD");
         SendAllData(player);
         return true;
     }
     else if (IsOpcode(opcode, "GC_C_CHAR_DATA"))
     {
-        LOG_INFO("module", "[MSHZ] OnRecv: GC_C_CHAR_DATA");
         SendCharData(player);
         return true;
     }
     else if (IsOpcode(opcode, "GC_C_ITEM_DATA"))
     {
-        LOG_INFO("module", "[MSHZ] OnRecv: GC_C_ITEM_DATA");
         SendItemData(player);
         return true;
     }
     else if (IsOpcode(opcode, "GC_C_CONFIG_DATA"))
-        {
-            LOG_INFO("module", "[MSHZ] OnRecv: GC_C_CONFIG_DATA");
-            SendConfigData(player);
-            return true;
-        }
-        else if (IsOpcode(opcode, "GC_C_ITEM_ENCHANT"))
-        {
-            LOG_INFO("module", "[MSHZ] OnRecv: GC_C_ITEM_ENCHANT - 调试版本");
-            std::string itemIdStr = SplitStr(msg, 2);
-            LOG_INFO("module", "[MSHZ] OnRecv: itemIdStr={}", itemIdStr);
-            if (!itemIdStr.empty())
-            {
-                uint32 itemId = atoi(itemIdStr.c_str());
-                LOG_INFO("module", "[MSHZ] Received item enchant request for itemId={}", itemId);
-                
-                // 使用 itemId 获取物品模板
-                ItemTemplate const* itemTemplate = sObjectMgr->GetItemTemplate(itemId);
-                if (itemTemplate)
-                {
-                    LOG_INFO("module", "[MSHZ] 找到物品模板，itemId={}, randomSuffix={}", itemId, itemTemplate->RandomSuffix);
-                    std::ostringstream oss;
-                    oss << itemId << " " << itemTemplate->RandomSuffix << " 0 0 0 0 0";
-                    std::string data = oss.str();
-                    LOG_INFO("module", "[MSHZ] 发送数据={}", data);
-                    SendPacketTo(player, "GC_S_ITEM_ENCHANT", data);
-                }
-                else
-                {
-                    LOG_INFO("module", "[MSHZ] 未找到物品模板，itemId={}", itemId);
-                    std::ostringstream oss;
-                    oss << itemId << " 0 0 0 0 0 0";
-                    std::string data = oss.str();
-                    LOG_INFO("module", "[MSHZ] 发送数据={}", data);
-                    SendPacketTo(player, "GC_S_ITEM_ENCHANT", data);
-                }
-            }
-            else
-            {
-                LOG_INFO("module", "[MSHZ] OnRecv: GC_C_ITEM_ENCHANT with empty itemIdStr");
-            }
-            return true;
-        }
-    else
     {
-        LOG_INFO("module", "[MSHZ] OnRecv: unknown opcode={}", opcode);
+        SendConfigData(player);
+        return true;
+    }
+    else if (IsOpcode(opcode, "GC_C_ItemRunes"))
+    {
+        // 解析消息，格式: GC_C_ItemRunes itemGuid
+        std::string itemGuidStr = SplitStr(msg, 1);
+        uint32 itemGuid = atoi(itemGuidStr.c_str());
+        
+        // 查找物品
+        Item* item = nullptr;
+        // 先在玩家背包中查找
+        for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+        {
+            if (Bag* pBag = player->GetBagByPos(bag))
+            {
+                for (uint8 slot = 0; slot < pBag->GetBagSize(); ++slot)
+                {
+                    if (Item* pItem = player->GetItemByPos(bag, slot))
+                    {
+                        if (pItem->GetGUID().GetCounter() == itemGuid)
+                        {
+                            item = pItem;
+                            break;
+                        }
+                    }
+                }
+                if (item)
+                    break;
+            }
+        }
+        
+        // 在装备栏中查找
+        if (!item)
+        {
+            for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+            {
+                if (Item* pItem = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                {
+                    if (pItem->GetGUID().GetCounter() == itemGuid)
+                    {
+                        item = pItem;
+                        break;
+                    }
+                }
+            }
+        }
+        
+        // 如果找到物品，发送物品的符文信息
+        if (item)
+        {
+            // 发送物品的符文信息
+            std::ostringstream oss;
+            oss << item->GetGUID().GetCounter() << " # # " << 0 << " " << 0;
+            // 这里可以添加物品的符文信息
+            SendPacketTo(player, "GC_S_ItemRunes", oss.str());
+        }
+        
+        return true;
+    }
+    else if (IsOpcode(opcode, "GC_C_ITEMENTRY"))
+    {
+        // 解析消息，格式: GC_C_ITEMENTRY itemEntry
+        std::string itemEntryStr = SplitStr(msg, 1);
+        uint32 itemEntry = atoi(itemEntryStr.c_str());
+        
+        // 发送物品的基础信息
+        std::ostringstream oss;
+        oss << itemEntry << " 0 0 0";
+        // 这里可以添加物品的基础信息
+        SendPacketTo(player, "GC_S_ITEMENTRY", oss.str());
+        
+        return true;
     }
 
-        return false;
+    return false;
 }
 
 void MSHZGCAddon::SendAllData(Player* player)
@@ -236,39 +511,6 @@ void MSHZGCAddon::SendConfigData(Player* player)
         << "100" << " ";  // 最大物品数量
     
     SendPacketTo(player, "GC_S_CONFIG", oss.str());
-}
-
-void MSHZGCAddon::SendItemEnchantData(Player* player, uint32 itemId)
-{
-    std::ostringstream oss;
-    
-    LOG_INFO("module", "[MSHZ] SendItemEnchantData: 开始处理，itemId={}", itemId);
-    
-    // 使用 itemId 获取物品模板
-    ItemTemplate const* itemTemplate = sObjectMgr->GetItemTemplate(itemId);
-    if (itemTemplate)
-    {
-        LOG_INFO("module", "[MSHZ] 找到物品模板，itemId={}, randomSuffix={}", itemId, itemTemplate->RandomSuffix);
-        oss << itemId << " " << itemTemplate->RandomSuffix << " 0 0 0 0 0";
-    }
-    else
-    {
-        LOG_INFO("module", "[MSHZ] 未找到物品模板，itemId={}", itemId);
-        oss << itemId << " 0 0 0 0 0 0";
-    }
-    
-    std::string data = oss.str();
-    LOG_INFO("module", "[MSHZ] SendItemEnchantData: 发送数据={}", data);
-    SendPacketTo(player, "GC_S_ITEM_ENCHANT", data);
-}
-
-void MSHZGCAddon::SendItemEnchantData(Player* player, uint32 itemId, uint32 randomSuffix)
-{
-    std::ostringstream oss;
-    oss << itemId << " " << randomSuffix << " 0 0 0 0 0";
-    std::string data = oss.str();
-    LOG_INFO("module", "[MSHZ] 主动发送物品附魔数据: itemId={}, randomSuffix={}", itemId, randomSuffix);
-    SendPacketTo(player, "GC_S_ITEM_ENCHANT", data);
 }
 
 std::string MSHZGCAddon::SplitStr(std::string msg, uint32 index)

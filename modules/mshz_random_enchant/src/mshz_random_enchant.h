@@ -54,6 +54,7 @@ public:
     {
         uint32 groupId;
         uint32 enchantId;
+        std::string enchantName;
         float chance;
         uint32 maxCount;
     };

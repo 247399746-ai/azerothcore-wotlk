@@ -18,7 +18,6 @@
 #include "mshz_item_system.h"
 #include "Database/DatabaseEnv.h"
 #include "Database/QueryResult.h"
-#include "Log.h"
 #include <sstream>
 #include <algorithm>
 
@@ -39,7 +38,6 @@ void MSHZItemSystem::LoadItemConfigs()
     QueryResult result = WorldDatabase.Query("SELECT 物品ID, 隐藏属性ID, 套装ID, 附魔组合ID, 共鸣ID, 前缀 FROM _MSHZ_配置_装备配置关联");
     if (!result)
     {
-        LOG_INFO("module", "MSHZItemSystem: No item configs found in database");
         return;
     }
 
@@ -80,8 +78,6 @@ void MSHZItemSystem::LoadItemConfigs()
         count++;
     }
     while (result->NextRow());
-
-    LOG_INFO("module", "MSHZItemSystem: Loaded {} item configs", count);
 }
 
 ItemConfigTemplate const* MSHZItemSystem::GetItemConfig(uint32 itemId) const

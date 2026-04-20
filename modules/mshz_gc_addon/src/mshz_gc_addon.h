@@ -2,7 +2,6 @@
 
 #include "Common.h"
 #include "Player.h"
-#include "Chat.h"
 #include "World.h"
 
 class MSHZGCAddon
@@ -34,18 +33,13 @@ public:
     
     // 发送配置数据
     void SendConfigData(Player* player);
-    
-    // 发送物品附魔数据
-    void SendItemEnchantData(Player* player, uint32 itemId);
-    
-    // 主动发送物品附魔数据
-    void SendItemEnchantData(Player* player, uint32 itemId, uint32 randomSuffix);
-    
+
+private:
     // 分割字符串
     std::string SplitStr(std::string msg, uint32 index);
     
     // 检查操作码
-    bool IsOpcode(std::string opcode, std::string targetOpcode);
+    bool IsOpcode(std::string opcode, std::string _opcode);
 };
 
 #define sMSHZGCAddon MSHZGCAddon::instance()

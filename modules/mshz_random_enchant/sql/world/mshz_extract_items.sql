@@ -1,0 +1,9 @@
+-- MSHZ随机附魔系统 - 提取道具物品
+
+-- 单条提取道具
+INSERT IGNORE INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `Flags`, `BuyCount`, `BuyPrice`, `SellPrice`, `InventoryType`, `AllowableClass`, `AllowableRace`, `ItemLevel`, `RequiredLevel`, `StatsCount`, `stat_type1`, `stat_value1`, `stat_type2`, `stat_value2`, `stat_type3`, `stat_value3`, `stat_type4`, `stat_value4`, `stat_type5`, `stat_value5`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`, `delay`, `damage_min1`, `damage_max1`, `damage_type1`, `damage_min2`, `damage_max2`, `damage_type2`, `damage_min3`, `damage_max3`, `damage_type3`, `maxdurability`, `stackable`, `container_slots`, `description`) VALUES
+(100001, 12, 0, '附魔提取器（单条）', 18701, 3, 0, 1, 100000, 50000, 13, -1, -1, 80, 70, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, '使用: 从装备中提取一条随机附魔到提取器中。');
+
+-- 全部提取道具
+INSERT IGNORE INTO `item_template` (`entry`, `class`, `subclass`, `name`, `displayid`, `Quality`, `Flags`, `BuyCount`, `BuyPrice`, `SellPrice`, `InventoryType`, `AllowableClass`, `AllowableRace`, `ItemLevel`, `RequiredLevel`, `StatsCount`, `stat_type1`, `stat_value1`, `stat_type2`, `stat_value2`, `stat_type3`, `stat_value3`, `stat_type4`, `stat_value4`, `stat_type5`, `stat_value5`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`, `delay`, `damage_min1`, `damage_max1`, `damage_type1`, `damage_min2`, `damage_max2`, `damage_type2`, `damage_min3`, `damage_max3`, `damage_type3`, `maxdurability`, `stackable`, `container_slots`, `description`) VALUES
+(100002, 12, 0, '附魔提取器（全部）', 18701, 3, 0, 1, 200000, 100000, 13, -1, -1, 80, 70, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, '使用: 从装备中提取所有随机附魔到提取器中。');

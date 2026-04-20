@@ -72,6 +72,10 @@ public:
         std::string logType = (lang != LANG_ADDON) ? "chat." : "chat.addon.";
         std::string msgType = "whisper";
 
+        // 过滤掉MshzCore插件发送的Addon消息
+        if (lang == LANG_ADDON && (msg.find("GMS_LOAD_") == 0 || msg.find("GC_C_") == 0))
+            return true;
+
         LOG_INFO(logType + msgType, "Player {} {} {}: {}",
                player->GetName(), msgType, receiver ? receiver->GetName() : "<unknown>", msg);
 

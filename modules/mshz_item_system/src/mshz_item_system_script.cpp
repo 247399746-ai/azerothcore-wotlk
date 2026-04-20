@@ -18,20 +18,16 @@
 #include "mshz_item_system_script.h"
 #include "Player.h"
 #include "mshz_item_system.h"
-#include "Log.h"
 
 MSHZItemSystemScript::MSHZItemSystemScript() : WorldScript("MSHZItemSystemScript") {}
 
 void MSHZItemSystemScript::OnStartup()
 {
-    // 加载装备配置
     sMSHZItemSystem->LoadItemConfigs();
-    LOG_INFO("module", "MSHZItemSystem: Module loaded");
 }
 
 void MSHZItemSystemScript::OnShutdown()
 {
-    LOG_INFO("module", "MSHZItemSystem: Module unloaded");
 }
 
 MSHZItemSystemPlayerScript::MSHZItemSystemPlayerScript() : PlayerScript("MSHZItemSystemPlayerScript") {}
@@ -40,9 +36,6 @@ void MSHZItemSystemPlayerScript::OnPlayerLogin(Player* player)
 {
     if (!player)
         return;
-
-    // 玩家登录时可以在这里处理装备相关逻辑
-    LOG_INFO("module", "MSHZItemSystem: Player {} logged in, checking equipment", player->GetName());
 }
 
 // Add module loading function

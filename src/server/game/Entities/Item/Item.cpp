@@ -302,6 +302,8 @@ bool Item::Create(ObjectGuid::LowType guidlow, uint32 itemid, Player const* owne
 
     SetUInt32Value(ITEM_FIELD_DURATION, itemProto->Duration);
     SetUInt32Value(ITEM_FIELD_CREATE_PLAYED_TIME, 0);
+    // 将ITEM_FIELD_PROPERTY_SEED设置为物品的GUID
+    SetUInt32Value(ITEM_FIELD_PROPERTY_SEED, guidlow);
     sScriptMgr->OnItemCreate(this, itemProto, owner);
     return true;
 }
@@ -482,9 +484,8 @@ bool Item::LoadFromDB(ObjectGuid::LowType guid, ObjectGuid owner_guid, Field* fi
     }
 
     SetInt32Value(ITEM_FIELD_RANDOM_PROPERTIES_ID, fields[7].Get<int16>());
-    // recalculate suffix factor
-    if (GetItemRandomPropertyId() < 0)
-        UpdateItemSuffixFactor();
+    // 将ITEM_FIELD_PROPERTY_SEED设置为物品的GUID，而不是重新计算suffix factor
+    SetUInt32Value(ITEM_FIELD_PROPERTY_SEED, guid);
 
     uint32 durability = fields[8].Get<uint16>();
     SetUInt32Value(ITEM_FIELD_DURABILITY, durability);
@@ -705,10 +706,11 @@ void Item::SetItemRandomProperties(int32 randomPropId)
 
 void Item::UpdateItemSuffixFactor()
 {
-    uint32 suffixFactor = GenerateEnchSuffixFactor(GetEntry());
-    if (GetItemSuffixFactor() == suffixFactor)
-        return;
-    SetUInt32Value(ITEM_FIELD_PROPERTY_SEED, suffixFactor);
+    // 不再重新计算suffix factor，保持ITEM_FIELD_PROPERTY_SEED为物品的GUID
+    // uint32 suffixFactor = GenerateEnchSuffixFactor(GetEntry());
+    // if (GetItemSuffixFactor() == suffixFactor)
+    //     return;
+    // SetUInt32Value(ITEM_FIELD_PROPERTY_SEED, suffixFactor);
 }
 
 void Item::SetState(ItemUpdateState state, Player* forplayer)
